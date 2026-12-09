@@ -1,0 +1,96 @@
+@import "tailwindcss";
+
+/* ── Tiranga Color Tokens ─────────────────────── */
+:root {
+  --saffron:      #FF671F;
+  --saffron-dark: #E55A0D;
+  --saffron-light:#FFF3ED;
+  --india-green:  #046A38;
+  --green-dark:   #035C30;
+  --green-light:  #E8F5EE;
+  --ashoka-navy:  #071C40;
+  --gov-gold:     #D4AF37;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  font-family: 'Plus Jakarta Sans', 'Noto Sans Devanagari', Arial, sans-serif;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  background-color: #f5f6f8;
+  color: #0f172a;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+.form-control {
+  width: 100%;
+  border-radius: 0.75rem;
+  border: 1px solid #e2e8f0;
+  background-color: #ffffff;
+  padding: 0.75rem 0.875rem;
+  font-size: 0.875rem;
+  color: #334155;
+  outline: none;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.form-control:focus {
+  border-color: var(--saffron);
+  box-shadow: 0 0 0 4px rgba(255, 103, 31, 0.12);
+}
+
+/* ── Tiranga top strip ────────────────────────── */
+.tiranga-strip {
+  height: 4px;
+  background: linear-gradient(to right, var(--saffron) 33.3%, white 33.3% 66.6%, var(--india-green) 66.6%);
+}
+
+/* ── Gov Buttons ──────────────────────────────── */
+.btn-saffron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.75rem;
+  background: linear-gradient(135deg, var(--saffron), var(--saffron-dark));
+  color: #fff;
+  font-weight: 700;
+  padding: 0.625rem 1.25rem;
+  font-size: 0.875rem;
+  transition: opacity 150ms ease, transform 100ms ease;
+  cursor: pointer;
+  border: none;
+}
+.btn-saffron:hover { opacity: 0.92; transform: translateY(-1px); }
+
+.btn-green {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.75rem;
+  background: linear-gradient(135deg, var(--india-green), var(--green-dark));
+  color: #fff;
+  font-weight: 700;
+  padding: 0.625rem 1.25rem;
+  font-size: 0.875rem;
+  transition: opacity 150ms ease, transform 100ms ease;
+  cursor: pointer;
+  border: none;
+}
+.btn-green:hover { opacity: 0.92; transform: translateY(-1px); }

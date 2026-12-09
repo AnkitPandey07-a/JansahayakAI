@@ -1,0 +1,4 @@
+{
+    "kiroExtension.enableTabAutocomplete": true,
+    "kiroExtension.notifications.agent.failure": true
+}

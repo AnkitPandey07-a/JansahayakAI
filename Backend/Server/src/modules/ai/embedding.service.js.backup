@@ -1,0 +1,94 @@
+import { ApiError } from "../../utils/ApiError.js";
+import { getOpenAIClient } from "../../config/openai.js";
+
+export const EMBEDDING_MODEL = process.env.EMBEDDING_MODEL || "text-embedding-3-small";
+const configuredDimension = Number(process.env.EMBEDDING_DIMENSION);
+const knownDimensions = {
+  "text-embedding-3-small": 1536,
+  "text-embedding-3-large": 3072,
+  "text-embedding-ada-002": 1536,
+};
+if (process.env.EMBEDDING_DIMENSION && (!Number.isInteger(configuredDimension) || configuredDimension < 1)) {
+  throw new Error("EMBEDDING_DIMENSION must be a positive integer");
+}
+if (!process.env.EMBEDDING_DIMENSION && !knownDimensions[EMBEDDING_MODEL]) {
+  throw new Error("Set EMBEDDING_DIMENSION for the configured embedding model");
+}
+export const EMBEDDING_DIMENSION = configuredDimension || knownDimensions[EMBEDDING_MODEL];
+
+/**
+ * Feature-hashed vector fallback reserved strictly for unit test mode (`NODE_ENV === "test"`).
+ */
+const generateTestVector = (text, dim = EMBEDDING_DIMENSION) => {
+  const vector = new Array(dim).fill(0);
+  const str = String(text || "").toLowerCase();
+  for (let i = 0; i < str.length; i++) {
+    const idx = (str.charCodeAt(i) * (i + 1)) % dim;
+    vector[idx] += 1.0;
+  }
+  let norm = Math.sqrt(vector.reduce((acc, v) => acc + v * v, 0)) || 1;
+  return vector.map((v) => v / norm);
+};
+
+/**
+ * Generates numerical vector embedding using configured embedding provider (OpenAI).
+ * Strictly throws an error if real embedding provider is unavailable in development/production.
+ *
+ * @param {string} text - Input text to embed
+ * @returns {Promise<Array<number>>} 1536-dimensional float vector
+ */
+export const generateEmbedding = async (text) => {
+  const inputStr = String(text || "").trim();
+  if (!inputStr) {
+    throw new ApiError(400, "Text is required to generate an embedding");
+  }
+
+  const openai = getOpenAIClient();
+  if (openai) {
+    try {
+      const request = {
+        model: EMBEDDING_MODEL,
+        input: inputStr,
+      };
+      if (EMBEDDING_MODEL.startsWith("text-embedding-3-") && process.env.EMBEDDING_DIMENSION) {
+        request.dimensions = EMBEDDING_DIMENSION;
+      }
+      const response = await openai.embeddings.create(request);
+      if (response?.data?.[0]?.embedding) {
+        const embedding = response.data[0].embedding;
+        if (embedding.length !== EMBEDDING_DIMENSION) {
+          throw new ApiError(
+            500,
+            `Embedding dimension mismatch: expected ${EMBEDDING_DIMENSION}, received ${embedding.length}`
+          );
+        }
+        return embedding;
+      }
+    } catch (error) {
+      console.error(`Embedding API call error (${EMBEDDING_MODEL}): ${error.message}`);
+      throw new ApiError(500, `Embedding generation failed: ${error.message}`);
+    }
+  }
+
+  // Unit Test Environment Fallback only
+  if (process.env.NODE_ENV === "test") {
+    return generateTestVector(inputStr, EMBEDDING_DIMENSION);
+  }
+
+  // Strict Real RAG rule: Throw error if no real embedding API key configured
+  throw new ApiError(
+    500,
+    "Embedding service error: Valid OPENAI_API_KEY is required for embedding generation. Local feature-hashing fallbacks are disabled in RAG pipeline."
+  );
+};
+
+/**
+ * Generates embeddings for an array of text strings.
+ */
+export const generateBatchEmbeddings = async (texts) => {
+  if (!Array.isArray(texts) || texts.length === 0) {
+    return [];
+  }
+
+  return Promise.all(texts.map((t) => generateEmbedding(t)));
+};

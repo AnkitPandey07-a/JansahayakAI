@@ -1,0 +1,45 @@
+{
+  "scripts": {
+    "dev": "nodemon src/server.js",
+    "start": "node src/server.js",
+    "seed": "node src/seed.js",
+    "reindex:schemes": "node src/scripts/reindex_published_schemes.js",
+    "test": "vitest run --maxWorkers=1",
+    "test:unit": "vitest run tests/auth.test.js tests/auth.controller.test.js tests/auth.model.test.js tests/eligibility.test.js tests/rag.test.js tests/rag.retrieval.test.js tests/ai.service.test.js tests/vector.service.test.js tests/ingestion.pipeline.test.js tests/ingestion.queue.test.js tests/pdf.extraction.test.js tests/grievance.test.js tests/scheme.test.js tests/env.test.js --maxWorkers=1",
+    "test:flow": "vitest run tests/flow.test.js --maxWorkers=1",
+    "test:ingestion": "vitest run tests/pdf.extraction.test.js tests/ingestion.pipeline.test.js tests/ingestion.queue.test.js tests/ingestion.test.js --maxWorkers=1",
+    "test:phase2": "vitest run tests/auth.test.js tests/auth.controller.test.js tests/auth.model.test.js tests/eligibility.test.js tests/scheme.test.js tests/grievance.test.js tests/ingestion.pipeline.test.js tests/ingestion.queue.test.js tests/pdf.extraction.test.js --maxWorkers=1"
+  },
+  "type": "module",
+  "dependencies": {
+    "@qdrant/js-client-rest": "^1.19.0",
+    "@xenova/transformers": "^2.17.2",
+    "bcrypt": "^6.0.0",
+    "bullmq": "^6.3.8",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "express-rate-limit": "^8.7.0",
+    "helmet": "^8.3.0",
+    "ioredis": "^6.0.0",
+    "joi": "^18.2.5",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.8.0",
+    "mammoth": "^1.13.0",
+    "morgan": "^1.11.0",
+    "multer": "^2.4.0",
+    "openai": "^7.50.0",
+    "pdf-parse": "^2.4.5",
+    "rate-limit-redis": "^6.0.1",
+    "swagger-ui-express": "^5.0.1",
+    "winston": "^3.19.0",
+    "yamljs": "^0.3.0",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14",
+    "supertest": "^7.3.0",
+    "vitest": "^5.0.1"
+  }
+}

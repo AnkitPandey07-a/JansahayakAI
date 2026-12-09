@@ -1,0 +1,397 @@
+openapi: 3.0.0
+info:
+  title: JanSahayak AI Backend API
+  version: 1.0.0
+  description: Agentic AI and RAG-based Citizen Assistance Platform API documentation.
+servers:
+  - url: http://localhost:8000/api/v1
+    description: Local Development Server
+paths:
+  /auth/register:
+    post:
+      summary: Register a new citizen or user
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fullName, email, password]
+              properties:
+                fullName: { type: string, example: "Rahul Kumar" }
+                email: { type: string, example: "rahul@example.com" }
+                phone: { type: string, example: "9876543210" }
+                password: { type: string, example: "Password123" }
+      responses:
+        201: { description: User registered successfully }
+        400: { description: Bad request }
+        409: { description: User already exists }
+
+  /auth/login:
+    post:
+      summary: Login user and receive JWT access token
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, example: "rahul@example.com" }
+                password: { type: string, example: "Password123" }
+      responses:
+        200: { description: User logged in successfully }
+        401: { description: Invalid credentials }
+
+  /auth/current-user:
+    get:
+      summary: Fetch authenticated user details
+      tags: [Auth]
+      security: [{ bearerAuth: [] }]
+      responses:
+        200: { description: Current user profile }
+
+  /user/profile:
+    put:
+      summary: Update user eligibility profile details
+      tags: [User]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                dateOfBirth: { type: string, format: date, example: "1995-05-15" }
+                gender: { type: string, enum: [Male, Female, Other], example: Male }
+                annualIncome: { type: number, example: 180000 }
+                socialCategory: { type: string, enum: [General, EWS, OBC, SC, ST], example: OBC }
+                state: { type: string, example: "Punjab" }
+                district: { type: string, example: "Ludhiana" }
+                occupation: { type: string, example: "Farmer" }
+                hasDisability: { type: boolean, example: false }
+                maritalStatus: { type: string, enum: [Single, Married, Widowed, Divorced], example: Married }
+      responses:
+        200: { description: Profile updated successfully }
+
+  /schemes:
+    get:
+      summary: List active, approved schemes with at least one completed admin PDF
+      tags: [Schemes]
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100 }
+      responses:
+        200: { description: Published scheme details; schemes without a successfully ingested PDF are excluded }
+    post:
+      summary: Create new government scheme (Admin only)
+      tags: [Schemes]
+      security: [{ bearerAuth: [] }]
+      responses:
+        201: { description: Scheme created }
+
+  /schemes/admin/all:
+    get:
+      summary: List active schemes for admin upload and review (Admin only)
+      tags: [Schemes]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100 }
+      responses:
+        200: { description: Active schemes including pending-review schemes }
+
+  /schemes/search:
+    get:
+      summary: Search and filter published schemes by category, state, district, or keyword
+      tags: [Schemes]
+      parameters:
+        - name: keyword
+          in: query
+          schema: { type: string }
+        - name: category
+          in: query
+          schema: { type: string }
+        - name: state
+          in: query
+          schema: { type: string }
+        - name: district
+          in: query
+          schema: { type: string }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100 }
+      responses:
+        200: { description: Filtered schemes list }
+
+  /schemes/{id}/review:
+    patch:
+      summary: Review extracted or updated eligibility rules before approval (Admin only)
+      tags: [Schemes]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [eligibility]
+              properties:
+                eligibility: { type: object }
+                requiredDocuments: { type: array, items: { type: string } }
+                exclusionCriteria: { type: array, items: { type: string } }
+                officialSources:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      title: { type: string }
+                      url: { type: string }
+                sourceReferences:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      documentId: { type: string }
+                      title: { type: string }
+                      page: { type: integer }
+                      section: { type: string }
+      responses:
+        200: { description: Eligibility rules reviewed and marked pending approval }
+
+  /schemes/{id}/approval:
+    patch:
+      summary: Approve or reject a reviewed scheme with at least one successfully ingested PDF (Admin only)
+      tags: [Schemes]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [approvalStatus]
+              properties:
+                approvalStatus: { type: string, enum: [approved, rejected] }
+                reviewNotes: { type: string }
+      responses:
+        200: { description: Scheme approval status updated; approval indexes scheme data for RAG, and does not require a PDF }
+
+  /eligibility/my-schemes:
+    get:
+      summary: Get profile-matched scheme recommendations and eligibility results
+      tags: [Eligibility Engine]
+      security: [{ bearerAuth: [] }]
+      responses:
+        200: { description: schemes and recommendedSchemes contain only active, approved, non-deleted schemes with at least two distinct matched profile criteria and no failed criterion; allSchemes and status groups contain the complete visible result set. totalEvaluated, totalRecommended and totalProfileRequired are separate counters. Each scheme includes matchCount, matchedCriteria, failedCriteria, unknownCriteria and eligibilitySummary. recommendationMessage contains the empty-state copy when no scheme qualifies. Eligibility percentages are criteria coverage, not approval guarantees. }
+
+  /eligibility/{schemeId}:
+    get:
+      summary: Get current eligibility details for a specific published scheme
+      tags: [Eligibility Engine]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: schemeId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        200: { description: Single scheme eligibility result }
+
+  /eligibility/recalculate:
+    post:
+      summary: Recalculate all eligibility reports for the authenticated citizen
+      tags: [Eligibility Engine]
+      security: [{ bearerAuth: [] }]
+      responses:
+        200: { description: Recalculated eligibility reports }
+
+  /user/documents:
+    get:
+      summary: List the authenticated citizen's persistent documents
+      tags: [Citizen Documents]
+      security: [{ bearerAuth: [] }]
+      responses:
+        200: { description: Owned document metadata and extracted facts }
+
+  /user/documents/upload:
+    post:
+      summary: Upload a persistent citizen PDF document
+      tags: [Citizen Documents]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [document, documentType]
+              properties:
+                document: { type: string, format: binary }
+                documentType: { type: string }
+                expiresAt: { type: string, format: date }
+      responses:
+        201: { description: Document stored and processed }
+
+  /user/documents/{id}:
+    get:
+      summary: Fetch an owned citizen document and extracted facts
+      tags: [Citizen Documents]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        200: { description: Owned document details }
+    delete:
+      summary: Delete an owned citizen document and recalculate eligibility
+      tags: [Citizen Documents]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        200: { description: Owned document and its stored PDF deleted }
+
+  /user/extracted-facts:
+    patch:
+      summary: Correct extracted facts for an owned citizen document
+      tags: [Citizen Documents]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [documentId, facts]
+              properties:
+                documentId: { type: string }
+                facts:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      fieldName: { type: string }
+                      value: {}
+                      sourcePage: { type: integer }
+      responses:
+        200: { description: Facts corrected and eligibility recalculated }
+
+  /ai/chat:
+    post:
+      summary: Multi-turn agentic assistance chat endpoint
+      tags: [AI Agent & RAG]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message]
+              properties:
+                message: { type: string, example: "Am I eligible for PM Kisan and what documents are required?" }
+                schemeId: { type: string }
+                conversationId: { type: string }
+      responses:
+        200: { description: Agent response with grounded RAG sources and eligibility }
+
+  /ai/documents/upload:
+    post:
+      summary: Asynchronous PDF document upload for RAG indexing (Admin only)
+      tags: [Document Ingestion]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [document]
+              properties:
+                document: { type: string, format: binary }
+                title: { type: string }
+                schemeId: { type: string }
+      responses:
+        202: { description: Upload accepted for background BullMQ ingestion }
+
+  /ai/documents/{id}:
+    delete:
+      summary: Soft-delete an uploaded scheme document and clean its indexed vectors
+      tags: [Document Ingestion]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        200: { description: Document deleted; vector cleanup may remain pending }
+
+  /ai/documents/{id}/retry-vector-cleanup:
+    post:
+      summary: Retry Qdrant cleanup for a deleted document (Admin only)
+      tags: [Document Ingestion]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        200: { description: Vector cleanup retry result }
+
+  /grievance:
+    post:
+      summary: Submit a citizen grievance
+      tags: [Grievances]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, description]
+              properties:
+                title: { type: string }
+                description: { type: string }
+                category: { type: string }
+      responses:
+        201: { description: Grievance created }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
